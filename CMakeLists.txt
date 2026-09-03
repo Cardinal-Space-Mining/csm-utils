@@ -24,6 +24,7 @@ install(
     cmake/auto_target_dependencies.cmake
     cmake/standard_compile_options.cmake
     cmake/robot_target.cmake
+    cmake/ros_distro.cmake
   DESTINATION share/${PROJECT_NAME}/cmake
 )
 
@@ -45,4 +46,5 @@ ament_package(
     cmake/auto_target_dependencies.cmake
     cmake/standard_compile_options.cmake
     cmake/robot_target.cmake
+    cmake/ros_distro.cmake
 )
