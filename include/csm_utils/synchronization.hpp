@@ -101,8 +101,8 @@ public:
     {
         if (&v == &this->input())
         {
-            this->swap_mtx.unlock();
             this->resource_available = true;
+            this->swap_mtx.unlock();
             this->resource_notifier.notify_all();
         }
     }
@@ -113,8 +113,8 @@ public:
     {
         this->swap_mtx.lock();
         this->input() = v;
-        this->swap_mtx.unlock();
         this->resource_available = true;
+        this->swap_mtx.unlock();
         this->resource_notifier.notify_all();
     }
 
@@ -123,11 +123,10 @@ public:
     /* Aquire the newest output if available and access the output buffer. */
     T& aquireNewestOutput()
     {
+        std::lock_guard<std::mutex> lock{this->swap_mtx};
         if (this->resource_available)
         {
-            this->swap_mtx.lock();
             this->input_index ^= 0x1;
-            this->swap_mtx.unlock();
             this->resource_available = false;
         }
         return this->output();
@@ -140,20 +139,26 @@ public:
      * (external) - the output buffer will not be new in this case. */
     T& waitNewestResource()
     {
-        std::mutex temp_mtx;
-        std::unique_lock<std::mutex> l{temp_mtx};
-        while (!this->do_exit && !this->resource_available)
-        {
-            this->resource_notifier.wait(l);
-        }
+        std::unique_lock<std::mutex> lock{this->swap_mtx};
+        this->resource_notifier.wait(
+            lock,
+            [this] { return this->do_exit || this->resource_available; });
         this->do_exit = false;
-        return this->aquireNewestOutput();
+        if (this->resource_available)
+        {
+            this->input_index ^= 0x1;
+            this->resource_available = false;
+        }
+        return this->output();
     }
 
     /* Unblock waiting threads in the case of an exit. */
     void notifyExit()
     {
-        this->do_exit = true;
+        {
+            std::lock_guard<std::mutex> lock{this->swap_mtx};
+            this->do_exit = true;
+        }
         this->resource_notifier.notify_all();
     }
 
